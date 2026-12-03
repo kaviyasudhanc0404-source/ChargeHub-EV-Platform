@@ -70,6 +70,13 @@ Most charger maps show straight-line distance, so a station "2 km away" can be a
 
 **Dark and light themes**, and each role's panel has its own accent colour: green for drivers, amber for owners, blue for admins.
 
+### More features
+
+- **Guests** browse the full station map without an account. Signing in to book returns them to the same station with the booking form open.
+- **Drivers** get directions in Google Maps, a saved default location, booking cancellation, issue reporting and notifications. The assistant listens in English, Tamil or Hindi and can read its answers aloud.
+- **Admins** can turn driver and owner sign-ups on or off, switch on maintenance mode, block accounts and add other admins.
+- **Everyone** can use Google sign-in, edit their profile, change their password or delete their account (which cancels upcoming bookings).
+
 ## Engineering highlights
 
 The interesting parts are the problems behind the screens:
