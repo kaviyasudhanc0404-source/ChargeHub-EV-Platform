@@ -92,7 +92,7 @@ flowchart LR
     U -->|Google sign-in| F[Firebase Auth]
     U -->|Map tiles| O[OpenStreetMap]
     A --> M[(MongoDB Atlas)]
-    A -->|Assistant| G[Google Gemini]
+    A -->|Assistant| V[Gemini relay: Vercel function, Mumbai] --> G[Google Gemini]
     A -->|OTP email| E[Brevo]
     A -->|Road distance| R[OpenRouteService / OSRM]
     A -->|Address search| P[Photon / Nominatim]
@@ -126,7 +126,8 @@ flowchart LR
 │   │   ├── store/              Auth state (Zustand)
 │   │   ├── contexts/           Theme and chat state
 │   │   └── lib/                Formatting, maps, CSV, receipts, Firebase
-│   └── vercel.json             Vercel build, routing and headers
+│   ├── api/gemini.js           Serverless relay for Gemini calls (see Deployment)
+│   └── vercel.json             Vercel build, routing, headers and function region
 │
 └── render.yaml                 Render deployment blueprint
 ```
@@ -185,6 +186,7 @@ Each app has an `.env.example` listing every variable. `.env` files are git-igno
 | `BREVO_API_KEY`, `EMAIL_FROM` | For OTP emails | Brevo API key and a sender address verified in Brevo |
 | `FIREBASE_PROJECT_ID` | For Google sign-in | Firebase project that issues the ID tokens |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | For the assistant | Key from [Google AI Studio](https://aistudio.google.com/apikey) |
+| `GEMINI_RELAY_URL`, `GEMINI_RELAY_SECRET` | In production | Send Gemini calls through the [relay](#gemini-relay) instead of using `GEMINI_API_KEY` directly |
 | `ORS_API_KEY` | Recommended | [OpenRouteService](https://openrouteservice.org/dev/#/signup) key for road distances (falls back to OSRM without it) |
 | `OSRM_URL` | No | Custom OSRM server (defaults to the public one) |
 
@@ -194,6 +196,7 @@ Each app has an `.env.example` listing every variable. `.env` files are git-igno
 |---|---|
 | `VITE_API_URL` | Backend URL ending in `/api`. Required for production builds. |
 | `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID` | Firebase web app config (Firebase console → Project settings → Your apps) |
+| `GEMINI_API_KEY`, `GEMINI_RELAY_SECRET` | Vercel dashboard only, for the [Gemini relay](#gemini-relay). No `VITE_` prefix, so they never reach the browser. |
 
 ### Google sign-in
 1. Firebase console → Authentication → Sign-in method → enable **Google**.
@@ -330,10 +333,17 @@ Run `setup-admin` and `import-places` from your own computer against the same `M
 
 ### 3. Frontend on Vercel
 1. Vercel → **Add New → Project** → import the repository → set **Root Directory** to `ChargeHub_frontend`.
-2. Add the environment variables: `VITE_API_URL=https://<your-service>.onrender.com/api` and the four `VITE_FIREBASE_*` values.
+2. Add the environment variables: `VITE_API_URL=https://<your-service>.onrender.com/api`, the four `VITE_FIREBASE_*` values, and `GEMINI_API_KEY` and `GEMINI_RELAY_SECRET` for the [Gemini relay](#gemini-relay).
 3. Deploy, then put the Vercel URL into Render's `FRONTEND_URL`.
 
 [`vercel.json`](ChargeHub_frontend/vercel.json) handles page routing (refreshing any page works), long-term caching for built files and security headers.
+
+### Gemini relay
+The Gemini API refuses requests from Render's Singapore servers ("User location is not supported"). So in production the backend sends its Gemini calls to [`api/gemini.js`](ChargeHub_frontend/api/gemini.js), a serverless function deployed with the frontend and pinned to Vercel's Mumbai region. It checks a shared secret, adds the API key and forwards the request. Everything else stays in Asia, close to the database.
+
+1. Generate a secret: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+2. **Vercel** → Environment Variables: `GEMINI_API_KEY` = your Gemini key, `GEMINI_RELAY_SECRET` = the secret. Redeploy.
+3. **Render** → Environment: `GEMINI_RELAY_URL=https://<your-vercel-domain>/api/gemini` and `GEMINI_RELAY_SECRET` = the same secret. Render no longer needs `GEMINI_API_KEY`.
 
 ### 4. Final checks
 - **Firebase** → Authorized domains: add the Vercel domain.

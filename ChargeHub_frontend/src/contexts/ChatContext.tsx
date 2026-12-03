@@ -38,7 +38,7 @@ export const useChatContext = () => {
   return context;
 };
 
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // keeps each assistant request within the Gemini relay's ~4.5 MB limit
 const CHAT_KEY = "askme-chat"; // this tab's conversation (images are not kept)
 const DOCK_KEY = "askme-docked";
 
@@ -95,7 +95,7 @@ export const ChatProvider = ({ children }: { children: ReactNode }) => {
   const sendMessage = async (content: string, image?: string) => {
     // base64 data URLs are ~4/3 of the file size
     if (image && image.length * 0.75 > MAX_IMAGE_BYTES) {
-      toast.error("That image is too large. Please use one under 4 MB.");
+      toast.error(`That image is too large. Please use one under ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`);
       return undefined;
     }
     const history = [...messagesRef.current, newMessage("user", content.trim(), { image })];

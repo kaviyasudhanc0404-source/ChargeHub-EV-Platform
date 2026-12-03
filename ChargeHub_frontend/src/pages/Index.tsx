@@ -96,7 +96,8 @@ const Index = () => {
           <path d="M0 220 C 300 220, 420 120, 640 140 S 980 230, 1200 120" fill="none" stroke="hsl(var(--electric) / 0.35)" strokeWidth="1.5" className="flow-line [animation-duration:9s]" />
         </svg>
 
-        <div className="container relative grid items-center gap-14 py-14 md:py-20 lg:grid-cols-[1.1fr_1fr]">
+        {/* minmax(0, …) columns: a long featured-station name must truncate, not widen the page past the screen */}
+        <div className="container relative grid grid-cols-1 items-center gap-14 py-14 md:py-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <div className="space-y-7 text-center lg:text-left">
             <span className="enter inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-semibold text-primary">
               <span className="live-dot" /> Live across Tamil Nadu · works all over India

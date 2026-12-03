@@ -28,7 +28,9 @@ services:
         sync: false
       - key: FIREBASE_PROJECT_ID
         sync: false
-      - key: GEMINI_API_KEY
+      - key: GEMINI_RELAY_URL # https://<your-frontend>.vercel.app/api/gemini (Gemini refuses this region directly)
+        sync: false
+      - key: GEMINI_RELAY_SECRET # same value as on Vercel
         sync: false
       - key: GEMINI_MODEL
         value: gemini-flash-lite-latest

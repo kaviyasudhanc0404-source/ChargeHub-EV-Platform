@@ -31,3 +31,32 @@
 .map-pin--station {
   background: #10b981;
 }
+
+/* Touch screens (see cooperativeTouch in leaflet.ts): the hint shown when the map is dragged with one finger */
+.map-touch-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  white-space: pre-line;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.map-touch-hint.visible {
+  opacity: 1;
+}
+
+/* …while the draggable "your location" pin still follows one finger instead of scrolling the page */
+.leaflet-marker-draggable {
+  touch-action: none;
+}

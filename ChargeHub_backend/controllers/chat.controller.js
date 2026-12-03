@@ -39,15 +39,21 @@ How you write:
 };
 
 // Chat history ({ role, content, image?, context? }) → Gemini "contents". `context` carries what an earlier answer
-// showed (e.g. station ids) so follow-up questions can refer to it.
-const toGeminiContents = (messages) => messages.slice(-MAX_MESSAGES).map((msg) => {
-  const parts = [];
-  const text = [msg.content, msg.context && `[${msg.context}]`].filter(Boolean).join('\n\n');
-  if (text) parts.push({ text: String(text).slice(0, 4000) });
-  const image = typeof msg.image === 'string' && msg.image.match(DATA_URL);
-  if (image) parts.push({ inline_data: { mime_type: image[1], data: image[2] } });
-  return { role: msg.role === 'assistant' ? 'model' : 'user', parts };
-}).filter(m => m.parts.length);
+// showed (e.g. station ids) so follow-up questions can refer to it. Only the latest photo is sent: earlier ones are
+// noted in text, which keeps each request small (the Gemini relay accepts at most ~4.5 MB) and cheaper.
+const toGeminiContents = (messages) => {
+  const recent = messages.slice(-MAX_MESSAGES);
+  const photos = recent.map(msg => typeof msg.image === 'string' && msg.image.match(DATA_URL));
+  const latestPhoto = photos.findLastIndex(Boolean);
+  return recent.map((msg, i) => {
+    const parts = [];
+    const text = [msg.content, photos[i] && i !== latestPhoto && '[shared a photo earlier]', msg.context && `[${msg.context}]`]
+      .filter(Boolean).join('\n\n');
+    if (text) parts.push({ text: String(text).slice(0, 4000) });
+    if (i === latestPhoto) parts.push({ inline_data: { mime_type: photos[i][1], data: photos[i][2] } });
+    return { role: msg.role === 'assistant' ? 'model' : 'user', parts };
+  }).filter(m => m.parts.length);
+};
 
 // Where "near me" is: the location the app sent, else the signed-in user's saved default location
 const originOf = (req) => {

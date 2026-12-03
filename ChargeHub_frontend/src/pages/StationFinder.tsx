@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AlertTriangle, Crosshair, Loader2, LocateFixed, MapPin, Save, SlidersHorizontal, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -39,6 +39,8 @@ const FILTERS: { value: string; label: string; test: (s: Station) => boolean }[]
   { value: "online", label: "Online now", test: (s) => s.availability.isAvailable },
 ];
 
+const LIST_PADDING = 12; // p-3 of the card list panel
+
 // Map + list of charging stations. Open to everyone at /stations; booking needs a driver account.
 const StationFinder = ({ publicPage = false }: { publicPage?: boolean }) => {
   const [params, setParams] = useSearchParams();
@@ -50,6 +52,7 @@ const StationFinder = ({ publicPage = false }: { publicPage?: boolean }) => {
   const [filter, setFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { bookingStation, book, closeBooking } = useBookStation();
+  const listRef = useRef<HTMLDivElement>(null);
 
   // Nearest first with road distances when a location is known (latest request wins)
   useEffect(() => {
@@ -71,9 +74,12 @@ const StationFinder = ({ publicPage = false }: { publicPage?: boolean }) => {
     if (station) book(station);
   };
 
+  // Brings the station's card to the top of the list panel without scrolling the page, so a phone stays on the map
   const selectStation = (id: string) => {
     setSelectedId(id);
-    document.getElementById(`station-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const list = listRef.current;
+    const card = document.getElementById(`station-${id}`);
+    if (list && card) list.scrollBy({ top: card.getBoundingClientRect().top - list.getBoundingClientRect().top - LIST_PADDING, behavior: "smooth" });
   };
 
   // Links into the map: "?book=<id>" (back from sign-in) opens that booking, "?focus=<id>" (home page) highlights it
@@ -93,6 +99,11 @@ const StationFinder = ({ publicPage = false }: { publicPage?: boolean }) => {
     const test = FILTERS.find((f) => f.value === filter)!.test;
     return stations.filter(test).sort(SORTERS[sortBy]).map((s) => toCard(s, origin?.label));
   }, [stations, filter, sortBy, origin?.label]);
+
+  // A new filter, sort or location starts the list from its first card
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [filter, sortBy, originKey]);
 
   return (
     <div className={cn("space-y-5", publicPage && "container py-6 md:py-10")}>
@@ -193,11 +204,17 @@ const StationFinder = ({ publicPage = false }: { publicPage?: boolean }) => {
         </p>
       </div>
 
-      {/* The list always scrolls inside its own panel: beside the map in one screen-high row on laptops, below the map on
-          phones (capped at ~2½ cards, so the page stays short however many stations there are). The padding/negative
-          margin leaves room for the card hover glow. */}
-      <div className="grid gap-4 lg:h-[calc(100vh-8rem)] lg:min-h-[520px] lg:grid-cols-[minmax(340px,0.85fr)_1.15fr] lg:grid-rows-1">
-        <div className="scroll-thin order-last -m-3 max-h-[72dvh] space-y-3 overflow-y-auto p-3 lg:order-first lg:max-h-none">
+      {/* The cards scroll in their own panel, so hundreds of stations never make the page endless. Laptops: beside the
+          map in one screen-high row (the negative margin leaves room for the card hover glow). Phones: a framed panel
+          under the map, at most 70% of the screen high; at its ends the swipe carries on to the page. minmax(0, …)
+          columns keep a long station name from widening the page past the screen. */}
+      <div className="grid grid-cols-1 gap-4 lg:h-[calc(100vh-8rem)] lg:min-h-[520px] lg:grid-cols-[minmax(340px,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-1">
+        <div
+          ref={listRef}
+          role="region"
+          aria-label="Charging stations"
+          className="scroll-thin order-last max-h-[70dvh] space-y-3 overflow-y-auto rounded-2xl border border-border/70 bg-muted/20 p-3 lg:order-first lg:-m-3 lg:max-h-none lg:rounded-none lg:border-0 lg:bg-transparent"
+        >
           {loading && !cards.length ? (
             [0, 1, 2].map((i) => <div key={i} className="h-52 animate-pulse rounded-2xl bg-muted/60" />)
           ) : cards.length === 0 ? (
